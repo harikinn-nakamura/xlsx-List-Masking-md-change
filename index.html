@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ローカルセキュアマスキングツール (Excel専用)</title>
+    <!-- SheetJS (Excel解析用) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary-color: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg-color: #f3f4f6;
+            --card-bg: #ffffff;
+            --text-main: #1f2937;
+            --text-muted: #6b7280;
+            --border-color: #e5e7eb;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+        }
+
+        header {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card {
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            border: 1px solid var(--border-color);
+        }
+
+        h2 {
+            font-size: 1.1rem;
+            margin-top: 0;
+            margin-bottom: 1rem;
+            color: var(--text-main);
+            border-bottom: 2px solid var(--bg-color);
+            padding-bottom: 0.5rem;
+        }
+
+        .file-drop-area {
+            border: 2px dashed #cbd5e1;
+            border-radius: 8px;
+            padding: 2rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .file-drop-area:hover, .file-drop-area.dragover {
+            background-color: #f8fafc;
+            border-color: var(--primary-color);
+        }
+
+        .file-drop-area p {
+            margin: 0.5rem 0;
+            color: var(--text-muted);
+        }
+
+        .file-drop-area strong {
+            color: var(--primary-color);
+            font-size: 1.1rem;
+            word-break: break-all;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        textarea {
+            width: 100%;
+            height: 150px;
+            padding: 0.75rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            resize: vertical;
+            font-family: monospace;
+            box-sizing: border-box;
+            font-size: 0.9rem;
+        }
+
+        .textarea-large {
+            height: 300px;
+        }
+
+        .btn-primary {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 0.75rem 2rem;
+            border-radius: 4px;
+            font-size: 1rem;
+            cursor: pointer;
+            display: block;
+            margin: 1.5rem auto;
+            transition: background-color 0.2s;
+            font-weight: bold;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+        }
+
+        .btn-success {
+            background-color: #10b981;
+            color: white;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            float: right;
+        }
+        
+        .btn-success:hover {
+            background-color: #059669;
+        }
+
+        .btn-secondary {
+            background-color: #6b7280;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-secondary:hover {
+            background-color: #4b5563;
+        }
+
+        .helper-text {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+        }
+        
+        .rule-section {
+            grid-column: span 2;
+        }
+
+        .replace-toolbar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+            background-color: #f8fafc;
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .replace-toolbar input[type="text"] {
+            padding: 0.5rem;
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            flex: 1;
+            font-size: 0.9rem;
+        }
+
+        /* トースト通知 (Snackbar) のスタイル */
+        #toast {
+            visibility: hidden;
+            min-width: 250px;
+            margin-left: -125px;
+            background-color: #10b981; /* btn-successと同じ緑色 */
+            color: #fff;
+            text-align: center;
+            border-radius: 8px;
+            padding: 16px;
+            position: fixed;
+            z-index: 1000;
+            left: 50%;
+            bottom: 30px;
+            font-size: 1rem;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s, visibility 0.3s;
+        }
+
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+
+        #toast.error {
+            background-color: #ef4444; /* エラー時は赤色 */
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>🔒 ローカルセキュアマスキングツール (Excel専用)</div>
+        <div style="font-size: 0.8rem; opacity: 0.9;">100% Client-side Processing</div>
+    </header>
+
+    <div class="container">
+        <div class="grid">
+            <!-- 1. ファイル選択 -->
+            <div class="card">
+                <h2>1. ファイルを選択 (Excel)</h2>
+                <p class="helper-text">抽出対象のファイル。データは外部へ送信されません。</p>
+                <div class="file-drop-area" id="drop-area" onclick="document.getElementById('file-input').click()">
+                    <div style="font-size: 2rem; margin-bottom: 0.5rem;">📊</div>
+                    <strong id="file-name-display">ファイルを選択、またはドロップ</strong>
+                    <p>対応形式: .xlsx, .xls</p>
+                </div>
+                <input type="file" id="file-input" accept=".xlsx,.xls">
+            </div>
+
+            <!-- 2. カスタム置換ルール -->
+            <div class="card">
+                <h2>2. 自動カスタム置換ルール</h2>
+                <p class="helper-text">変換前文字列 [Tab] 変換後文字列 の形式で入力。上から順に適用されます。</p>
+                <textarea id="replace-rules">
+△	-
+＋	+
+百万円	000000
+百万	000000
+千円	000</textarea>
+            </div>
+        </div>
+
+        <!-- 3. マスキングリスト -->
+        <div class="card rule-section" style="margin-bottom: 1.5rem;">
+            <h2>3. 企業名マスキングリスト</h2>
+            <p class="helper-text">マスキング名 [Tab] 対象の企業名 （カンマ区切り可、不要な記号は自動除去されます）</p>
+            <textarea id="masking-list" placeholder="A社	株式会社テスト, テスト株式会社, テスト"></textarea>
+        </div>
+
+        <button class="btn-primary" onclick="executeProcess()">🔄 テキスト抽出 ＆ 自動マスキング実行</button>
+
+        <div class="grid">
+            <!-- 抽出オリジナルプレビュー -->
+            <div class="card">
+                <h2>プレビュー (抽出オリジナル)</h2>
+                <textarea id="preview-original" class="textarea-large" readonly style="background-color: #f8fafc;"></textarea>
+            </div>
+
+            <!-- マスキング後プレビュー -->
+            <div class="card">
+                <h2>プレビュー (置換・マスキング後・編集可)</h2>
+                
+                <!-- 手動一括置換ツールバー -->
+                <div class="replace-toolbar">
+                    <input type="text" id="manual-search" placeholder="検索文字列 (例: クルマ商事)">
+                    <span style="color: #6b7280;">→</span>
+                    <input type="text" id="manual-replace" placeholder="置換文字列 (例: AN社)">
+                    <button class="btn-secondary" onclick="manualReplaceAll()">一括置換</button>
+                </div>
+
+                <textarea id="preview-masked" class="textarea-large"></textarea>
+                <div style="margin-top: 1rem; overflow: hidden;">
+                    <button class="btn-success" onclick="downloadMarkdown()">📥 Markdown(.md)で保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知用の要素 -->
+    <div id="toast"></div>
+
+    <script>
+        let originalFileName = "masked_output";
+        let extractedRawText = "";
+        let toastTimeout;
+
+        // トースト通知を表示する関数
+        function showToast(message, isError = false) {
+            const toast = document.getElementById("toast");
+            toast.textContent = message;
+            
+            if (isError) {
+                toast.classList.add("error");
+            } else {
+                toast.classList.remove("error");
+            }
+            
+            toast.classList.add("show");
+
+            // 既存のタイマーをクリアして新しくセット (連打対策)
+            clearTimeout(toastTimeout);
+            
+            // 2秒 (2000ミリ秒) 後に非表示にする
+            toastTimeout = setTimeout(function(){ 
+                toast.classList.remove("show"); 
+            }, 2000);
+        }
+
+        // UI: Drag & Drop and File Selection Handling
+        const dropArea = document.getElementById('drop-area');
+        const fileInput = document.getElementById('file-input');
+        const fileNameDisplay = document.getElementById('file-name-display');
+
+        ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, preventDefaults, false);
+            document.body.addEventListener(eventName, preventDefaults, false);
+        });
+
+        function preventDefaults(e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => {
+                dropArea.classList.add('dragover');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropArea.addEventListener(eventName, () => {
+                dropArea.classList.remove('dragover');
+            }, false);
+        });
+
+        dropArea.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files && files.length > 0) {
+                fileInput.files = files;
+                updateFileNameDisplay(files[0]);
+            }
+        }, false);
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                updateFileNameDisplay(e.target.files[0]);
+            }
+        });
+
+        function updateFileNameDisplay(file) {
+            fileNameDisplay.textContent = file.name;
+            originalFileName = file.name.replace(/\.[^/.]+$/, "");
+        }
+
+        function cleanInvisibleChars(str) {
+            if (!str) return "";
+            return str.replace(/[\u200B-\u200D\uFEFF\u200E\u200F]/g, '');
+        }
+
+        // メイン処理の実行
+        async function executeProcess() {
+            if (fileInput.files.length === 0) {
+                showToast("ファイルを選択してください。", true);
+                return;
+            }
+
+            const file = fileInput.files[0];
+            const reader = new FileReader();
+
+            reader.onload = async (e) => {
+                const data = e.target.result;
+                try {
+                    // Excelからのテキスト抽出
+                    extractedRawText = extractTextFromExcel(data);
+                    
+                    // 抽出したオリジナルテキストを左側に表示
+                    document.getElementById('preview-original').value = extractedRawText;
+
+                    // マスキング適用
+                    applyMasking();
+                    
+                    showToast("テキストの抽出とマスキングが完了しました。");
+
+                } catch (error) {
+                    console.error("Extraction error:", error);
+                    showToast("ファイルの読み込み中にエラーが発生しました。", true);
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Excelからのテキスト構造化抽出
+        function extractTextFromExcel(arrayBuffer) {
+            const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+            let fullText = "";
+
+            workbook.SheetNames.forEach(sheetName => {
+                const sheet = workbook.Sheets[sheetName];
+                const csv = XLSX.utils.sheet_to_csv(sheet);
+                fullText += `# Sheet: ${sheetName}\n\n`;
+                fullText += csv + "\n\n";
+            });
+
+            return fullText;
+        }
+
+        // カスタムルールとマスキングの適用
+        function applyMasking() {
+            let processedText = cleanInvisibleChars(extractedRawText);
+
+            // 1. カスタム置換ルールの適用
+            const replaceRulesRaw = document.getElementById('replace-rules').value;
+            const replaceLines = replaceRulesRaw.split('\n');
+            
+            replaceLines.forEach(line => {
+                const parts = line.split('\t');
+                if (parts.length >= 2) {
+                    const targetStr = parts[0].trim();
+                    const replaceStr = parts[1].trim();
+                    if (targetStr) {
+                        const regex = new RegExp(escapeRegExp(targetStr), 'g');
+                        processedText = processedText.replace(regex, replaceStr);
+                    }
+                }
+            });
+
+            // 2. 企業名マスキングリストの適用
+            const maskingListRaw = document.getElementById('masking-list').value;
+            const lines = maskingListRaw.split('\n');
+            let replaceTargets = [];
+
+            lines.forEach(line => {
+                const parts = line.split('\t');
+                if (parts.length >= 2) {
+                    const maskName = cleanInvisibleChars(parts[0].trim());
+                    const originalNamesRaw = parts.slice(1).join(",");
+                    const originalNamesArray = originalNamesRaw.split(/[,、，]/); 
+
+                    originalNamesArray.forEach(name => {
+                        let cleanName = cleanInvisibleChars(name).replace(/^"+|"+$/g, '').trim();
+                        if (cleanName.length > 0 && /[^\W_]/.test(cleanName)) {
+                            replaceTargets.push({
+                                mask: maskName,
+                                target: cleanName
+                            });
+                        }
+                    });
+                }
+            });
+
+            replaceTargets.sort((a, b) => b.target.length - a.target.length);
+
+            replaceTargets.forEach(rule => {
+                const regex = new RegExp(escapeRegExp(rule.target), 'g');
+                processedText = processedText.replace(regex, rule.mask);
+            });
+
+            document.getElementById('preview-masked').value = processedText;
+        }
+
+        // 手動一括置換機能 (プレビュー上での検索＆置換)
+        function manualReplaceAll() {
+            const searchStr = document.getElementById('manual-search').value;
+            const replaceStr = document.getElementById('manual-replace').value;
+            const textarea = document.getElementById('preview-masked');
+
+            if (!searchStr) {
+                showToast("検索文字列を入力してください。", true);
+                return;
+            }
+
+            const currentText = textarea.value;
+            const regex = new RegExp(escapeRegExp(searchStr), 'g');
+            
+            // 一致する件数をカウント
+            const matchCount = (currentText.match(regex) || []).length;
+
+            if (matchCount === 0) {
+                showToast("一致する文字列が見つかりませんでした。", true);
+            } else {
+                // 置換を実行
+                const newText = currentText.replace(regex, replaceStr);
+                textarea.value = newText;
+                
+                // 連続して置換しやすいように検索入力欄をクリア (置換文字は残すかはお好みですが今回はクリア)
+                document.getElementById('manual-search').value = '';
+                document.getElementById('manual-replace').value = '';
+                
+                // トースト通知を表示 (2秒で消える)
+                showToast(`${matchCount}件の置換が完了しました。`);
+            }
+        }
+
+        // 正規表現用のエスケープ関数
+        function escapeRegExp(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        // Markdownファイルとしてのダウンロード
+        function downloadMarkdown() {
+            const content = document.getElementById('preview-masked').value;
+            if (!content) {
+                showToast("マスキングされたテキストがありません。", true);
+                return;
+            }
+
+            const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            
+            a.href = url;
+            a.download = `${originalFileName}.md`;
+            
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showToast("ファイルを保存しました。");
+        }
+    </script>
+</body>
+</html>
